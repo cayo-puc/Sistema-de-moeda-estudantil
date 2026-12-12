@@ -1,4 +1,4 @@
-// Camada View (MVC) — Sistema de Moeda Estudantil (Release 2: Lab04S01 / Lab04S02)
+// Interface do Campus Coin
 
 const API_BASE = window.MOEDA_API_BASE || "";
 
@@ -11,7 +11,6 @@ const state = {
   empresas: [],
   vantagens: [],
   resgates: [],
-  notificacoes: [],
 };
 
 function apiUrl(path) {
@@ -50,8 +49,19 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
+function formatarNumero(valor) {
+  return new Intl.NumberFormat("pt-BR").format(Number(valor) || 0);
+}
+
+function formatarData(valor) {
+  if (!valor) return "—";
+  const texto = String(valor);
+  const data = new Date(texto.replace(" ", "T") + (texto.endsWith("Z") ? "" : "Z"));
+  return Number.isNaN(data.getTime()) ? texto : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(data);
+}
+
 // =============================================================================
-// Autenticação (HU-05)
+// Conta e sessão
 // =============================================================================
 function renderAuthBar() {
   const loggedOut = document.getElementById("auth-logged-out");
@@ -60,21 +70,50 @@ function renderAuthBar() {
   if (!state.usuario) {
     loggedOut.classList.remove("hidden");
     loggedIn.classList.add("hidden");
+    aplicarAcessoPorPerfil();
     return;
   }
 
   loggedOut.classList.add("hidden");
   loggedIn.classList.remove("hidden");
-  document.getElementById("auth-user-role").textContent = state.usuario.tipoUsuario;
+  const nomesPerfil = { ALUNO: "Estudante", PROFESSOR: "Professor", EMPRESA: "Parceiro" };
+  document.getElementById("auth-user-role").textContent = nomesPerfil[state.usuario.tipoUsuario] || "Conta";
   document.getElementById("auth-user-name").textContent = state.usuario.nome;
   document.getElementById("auth-user-email").textContent = state.usuario.email;
 
   const saldoBox = document.getElementById("auth-saldo-box");
   if (state.usuario.tipoUsuario === "ALUNO" || state.usuario.tipoUsuario === "PROFESSOR") {
     saldoBox.classList.remove("hidden");
-    document.getElementById("auth-user-saldo").textContent = state.usuario.saldoMoedas ?? 0;
+    document.getElementById("auth-user-saldo").textContent = formatarNumero(state.usuario.saldoMoedas);
   } else {
     saldoBox.classList.add("hidden");
+  }
+  aplicarAcessoPorPerfil();
+}
+
+function aplicarAcessoPorPerfil() {
+  const perfil = state.usuario?.tipoUsuario;
+  document.querySelectorAll("[data-roles]").forEach((elemento) => {
+    const permitidos = elemento.dataset.roles.split(",");
+    elemento.classList.toggle("hidden", !perfil || !permitidos.includes(perfil));
+  });
+  document.querySelectorAll('[data-tab="tab-alunos"], [data-tab="tab-empresas"]').forEach((botao) => {
+    botao.classList.toggle("hidden", Boolean(perfil) && perfil !== "PROFESSOR");
+  });
+  document.querySelector('[data-tab="tab-professores"]').classList.toggle("hidden", Boolean(perfil));
+  document.getElementById("aluno-lista-card").classList.toggle("hidden", !perfil || perfil !== "PROFESSOR");
+  document.getElementById("empresa-lista-card").classList.toggle("hidden", !perfil || perfil !== "PROFESSOR");
+  document.querySelectorAll("[data-open-tab]").forEach((botao) => botao.classList.toggle("hidden", Boolean(perfil)));
+  document.getElementById("reconhecimento-card").classList.toggle("hidden", perfil !== "PROFESSOR");
+  document.getElementById("credito-semestral-box").classList.toggle("hidden", perfil !== "PROFESSOR");
+  document.getElementById("beneficio-form-card").classList.toggle("hidden", perfil !== "EMPRESA");
+  const abaAtiva = document.querySelector(".tab-btn.active");
+  if (abaAtiva?.classList.contains("hidden")) {
+    document.querySelectorAll(".tab-btn").forEach((botao) => botao.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach((painel) => painel.classList.remove("active"));
+    const destino = perfil === "EMPRESA" || !perfil ? "tab-vantagens" : "tab-merito";
+    document.querySelector(`[data-tab="${destino}"]`).classList.add("active");
+    document.getElementById(destino).classList.add("active");
   }
 }
 
@@ -99,7 +138,7 @@ async function carregarSessao() {
   renderAuthBar();
 }
 
-async function fazerLogin(email, senha) {
+async function fazerLogin(email, senha, perfilEsperado = "") {
   const { status, data } = await apiFetch("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -109,12 +148,17 @@ async function fazerLogin(email, senha) {
     showAlert(data.erro || "Falha ao autenticar.", "error");
     return;
   }
+  if (perfilEsperado && data.dados.usuario.tipoUsuario !== perfilEsperado) {
+    const nomesPerfil = { ALUNO: "estudante", PROFESSOR: "professor", EMPRESA: "parceiro" };
+    showAlert(`Esta conta é de ${nomesPerfil[data.dados.usuario.tipoUsuario] || "outro perfil"}. Selecione o perfil correspondente.`, "error");
+    return;
+  }
   state.token = data.dados.token;
   state.usuario = data.dados.usuario;
   localStorage.setItem("moeda_token", state.token);
   renderAuthBar();
   showAlert(data.mensagem, "success");
-  await Promise.all([carregarExtrato(), carregarVantagens(), carregarResgates(), carregarNotificacoes()]);
+  await Promise.all([carregarExtrato(), carregarVantagens(), carregarResgates(), carregarConfiguracoes()]);
 }
 
 function logout() {
@@ -124,6 +168,7 @@ function logout() {
   renderAuthBar();
   carregarExtrato();
   carregarResgates();
+  carregarConfiguracoes();
   showAlert("Sessão encerrada.", "success");
 }
 
@@ -144,21 +189,50 @@ function initTabs() {
   });
 }
 
+function abrirAbaCadastro(tabId) {
+  const botao = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+  if (!botao) return;
+  botao.classList.remove("hidden");
+  document.querySelectorAll(".tab-btn").forEach((item) => item.classList.remove("active"));
+  document.querySelectorAll(".tab-panel").forEach((item) => item.classList.remove("active"));
+  botao.classList.add("active");
+  document.getElementById(tabId).classList.add("active");
+}
+
 // =============================================================================
-// Catálogo Acadêmico, Alunos e Empresas (Lab03S02)
+// Cadastro e catálogo
 // =============================================================================
 async function carregarInstituicoes() {
   const { data } = await apiFetch("/api/instituicoes");
   state.instituicoes = data.dados || [];
-  document.getElementById("stat-instituicoes").textContent = state.instituicoes.length;
-  const select = document.getElementById("aluno-instituicao");
-  select.innerHTML = `<option value="">Selecione a instituição...</option>`;
-  state.instituicoes.forEach((inst) => {
-    const opt = document.createElement("option");
-    opt.value = inst.id;
-    opt.textContent = `${inst.sigla} — ${inst.nome}`;
-    select.appendChild(opt);
+  ["aluno-instituicao", "professor-instituicao"].forEach((id) => {
+    const select = document.getElementById(id);
+    select.innerHTML = `<option value="">Selecione a instituição...</option>`;
+    state.instituicoes.forEach((inst) => {
+      const opt = document.createElement("option");
+      opt.value = inst.id;
+      opt.textContent = `${inst.sigla} — ${inst.nome}`;
+      select.appendChild(opt);
+    });
   });
+}
+
+async function carregarDepartamentos(instId) {
+  const select = document.getElementById("professor-departamento");
+  if (!instId) {
+    select.innerHTML = '<option value="">Selecione a instituição primeiro...</option>';
+    select.disabled = true;
+    return;
+  }
+  const { data } = await apiFetch(`/api/departamentos?instituicaoId=${encodeURIComponent(instId)}`);
+  select.innerHTML = '<option value="">Selecione o departamento...</option>';
+  (data.dados || []).forEach((departamento) => {
+    const option = document.createElement("option");
+    option.value = departamento.id;
+    option.textContent = departamento.nome;
+    select.appendChild(option);
+  });
+  select.disabled = false;
 }
 
 async function carregarCursosPorInstituicao(instId, selectedCursoId = "") {
@@ -246,9 +320,8 @@ window.editarAluno = async (id) => {
   await carregarCursosPorInstituicao(a.instituicaoId, a.cursoId);
   document.getElementById("aluno-senha").value = "";
   document.getElementById("aluno-senha").required = false;
-  document.getElementById("form-aluno-titulo").textContent = "Editar Aluno";
-  document.getElementById("form-aluno-modo").textContent = "Modo: Edição (PUT)";
-  document.getElementById("btn-salvar-aluno").textContent = "Salvar Alterações";
+  document.getElementById("form-aluno-titulo").textContent = "Editar estudante";
+  document.getElementById("btn-salvar-aluno").textContent = "Salvar alterações";
   document.getElementById("btn-cancelar-aluno").classList.remove("hidden");
 };
 
@@ -257,9 +330,8 @@ function resetFormAluno() {
   document.getElementById("aluno-id").value = "";
   document.getElementById("aluno-curso").disabled = true;
   document.getElementById("aluno-senha").required = true;
-  document.getElementById("form-aluno-titulo").textContent = "Novo Cadastro de Aluno";
-  document.getElementById("form-aluno-modo").textContent = "Modo: Criação (POST)";
-  document.getElementById("btn-salvar-aluno").textContent = "Cadastrar Aluno";
+  document.getElementById("form-aluno-titulo").textContent = "Novo estudante";
+  document.getElementById("btn-salvar-aluno").textContent = "Cadastrar estudante";
   document.getElementById("btn-cancelar-aluno").classList.add("hidden");
 }
 
@@ -323,9 +395,8 @@ window.editarEmpresa = (id) => {
   document.getElementById("empresa-descricao").value = e.descricao || "";
   document.getElementById("empresa-senha").value = "";
   document.getElementById("empresa-senha").required = false;
-  document.getElementById("form-empresa-titulo").textContent = "Editar Empresa Parceira";
-  document.getElementById("form-empresa-modo").textContent = "Modo: Edição (PUT)";
-  document.getElementById("btn-salvar-empresa").textContent = "Salvar Alterações";
+  document.getElementById("form-empresa-titulo").textContent = "Editar parceiro";
+  document.getElementById("btn-salvar-empresa").textContent = "Salvar alterações";
   document.getElementById("btn-cancelar-empresa").classList.remove("hidden");
 };
 
@@ -333,9 +404,8 @@ function resetFormEmpresa() {
   document.getElementById("form-empresa").reset();
   document.getElementById("empresa-id").value = "";
   document.getElementById("empresa-senha").required = true;
-  document.getElementById("form-empresa-titulo").textContent = "Nova Empresa Parceira";
-  document.getElementById("form-empresa-modo").textContent = "Modo: Criação (POST)";
-  document.getElementById("btn-salvar-empresa").textContent = "Cadastrar Empresa";
+  document.getElementById("form-empresa-titulo").textContent = "Novo parceiro";
+  document.getElementById("btn-salvar-empresa").textContent = "Cadastrar parceiro";
   document.getElementById("btn-cancelar-empresa").classList.add("hidden");
 }
 
@@ -351,15 +421,15 @@ window.excluirEmpresa = async (id) => {
 };
 
 // =============================================================================
-// Mérito & Extrato (Lab04S01)
+// Carteira e movimentações
 // =============================================================================
 async function carregarExtrato() {
   const resumo = document.getElementById("extrato-resumo");
   const tbody = document.getElementById("tabela-extrato-body");
 
   if (!state.usuario || (state.usuario.tipoUsuario !== "ALUNO" && state.usuario.tipoUsuario !== "PROFESSOR")) {
-    resumo.innerHTML = `Faça login como <strong>Aluno</strong> ou <strong>Professor</strong> para visualizar seu saldo e extrato.`;
-    tbody.innerHTML = `<tr><td colspan="4" class="empty-row">Nenhuma movimentação exibida.</td></tr>`;
+    resumo.textContent = state.usuario ? "Sua carteira fica disponível para estudantes e professores." : "Entre para consultar sua carteira.";
+    tbody.innerHTML = `<tr><td colspan="3" class="empty-row">Entre para consultar suas movimentações.</td></tr>`;
     return;
   }
 
@@ -372,10 +442,10 @@ async function carregarExtrato() {
   const ext = data.dados;
   state.usuario.saldoMoedas = ext.saldoAtual;
   renderAuthBar();
-  resumo.innerHTML = `Titular: <strong>${escapeHtml(state.usuario.nome)}</strong> (${ext.tipoUsuario}) • Saldo atual: <strong>${ext.saldoAtual} moedas</strong> • Total de lançamentos: <strong>${ext.transacoes.length}</strong>`;
+  resumo.innerHTML = `<span>Saldo disponível</span><strong>${formatarNumero(ext.saldoAtual)} moedas</strong><small>${formatarNumero(ext.transacoes.length)} movimentações</small>`;
 
   if (!ext.transacoes.length) {
-    tbody.innerHTML = `<tr><td colspan="4" class="empty-row">Nenhuma movimentação registrada até o momento.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="3" class="empty-row">Nenhuma movimentação por enquanto.</td></tr>`;
     return;
   }
 
@@ -383,17 +453,16 @@ async function carregarExtrato() {
     .map(
       (t) => `
     <tr>
-      <td><small>${escapeHtml(t.instante)}</small></td>
-      <td><span class="${t.direcao === "ENTRADA" ? "badge-entrada" : "badge-saida"}">${t.direcao === "ENTRADA" ? "+" : "-"}${t.quantidade}</span></td>
+      <td><small>${formatarData(t.instante)}</small></td>
       <td><strong>${escapeHtml(t.descricao)}</strong><br><small class="text-muted">${escapeHtml(t.motivo || "")}</small></td>
-      <td class="text-right"><strong>${t.direcao === "ENTRADA" ? "+" : "-"}${t.quantidade} moedas</strong></td>
+      <td class="text-right"><span class="${t.direcao === "ENTRADA" ? "badge-entrada" : "badge-saida"}">${t.direcao === "ENTRADA" ? "+" : "−"}${formatarNumero(t.quantidade)} moedas</span></td>
     </tr>`
     )
     .join("");
 }
 
 // =============================================================================
-// Vantagens & Resgates / Cupons (Lab04S01)
+// Benefícios e resgates
 // =============================================================================
 async function carregarVantagens() {
   const { data } = await apiFetch("/api/vantagens");
@@ -422,7 +491,7 @@ function renderVantagens() {
           <div class="vantagem-empresa">🏢 ${escapeHtml(v.empresaNome || "")}</div>
           <div class="vantagem-desc">${escapeHtml(v.descricao)}</div>
           <div class="vantagem-footer">
-            <span class="vantagem-custo">${v.custoMoedas} moedas</span>
+            <span class="vantagem-custo">${formatarNumero(v.custoMoedas)} moedas</span>
             <div>
               ${isAluno ? `<button class="btn btn-sm btn-primary" onclick="resgatarVantagem('${v.id}')">Resgatar</button>` : ""}
               ${dono ? `<button class="btn btn-sm btn-secondary" onclick="editarVantagem('${v.id}')">Editar</button> <button class="btn btn-sm btn-danger" onclick="excluirVantagem('${v.id}')">Excluir</button>` : ""}
@@ -438,7 +507,7 @@ window.resgatarVantagem = async (vantagemId) => {
   const { status, data } = await apiFetch(`/api/vantagens/${vantagemId}/resgatar`, { method: "POST" });
   if (status === 201 && data.sucesso) {
     showAlert(data.mensagem, "success");
-    await Promise.all([carregarSessao(), carregarExtrato(), carregarResgates(), carregarNotificacoes(), carregarAlunos()]);
+    await Promise.all([carregarSessao(), carregarExtrato(), carregarResgates(), carregarAlunos()]);
   } else {
     showAlert(data.erro || "Não foi possível resgatar a vantagem.", "error");
   }
@@ -453,7 +522,7 @@ window.editarVantagem = (id) => {
   document.getElementById("vantagem-foto").value = v.fotografiaUri;
   document.getElementById("vantagem-oferta").value = v.dadosOferta || "";
   document.getElementById("vantagem-descricao").value = v.descricao;
-  document.getElementById("form-vantagem-titulo").textContent = "Editar Vantagem";
+  document.getElementById("form-vantagem-titulo").textContent = "Editar benefício";
   document.getElementById("btn-cancelar-vantagem").classList.remove("hidden");
 };
 
@@ -471,7 +540,7 @@ window.excluirVantagem = async (id) => {
 async function carregarResgates() {
   const tbody = document.getElementById("tabela-resgates-body");
   if (!state.usuario || (state.usuario.tipoUsuario !== "ALUNO" && state.usuario.tipoUsuario !== "EMPRESA")) {
-    tbody.innerHTML = `<tr><td colspan="5" class="empty-row">Faça login como Aluno ou Empresa para consultar os cupons.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-row">Entre para acompanhar seus cupons e resgates.</td></tr>`;
     return;
   }
   const { status, data } = await apiFetch("/api/resgates");
@@ -491,43 +560,46 @@ async function carregarResgates() {
       <td><span class="cupom-code">${escapeHtml(r.codigoConferencia)}</span></td>
       <td><strong>${escapeHtml(r.vantagemTitulo)}</strong></td>
       <td>${escapeHtml(r.alunoNome)}<br><small class="text-muted">${escapeHtml(r.empresaNome)}</small></td>
-      <td>${r.custoAplicado} moedas</td>
-      <td><small>${escapeHtml(r.instante)}</small></td>
+      <td>${formatarNumero(r.custoAplicado)} moedas</td>
+      <td><span class="badge badge-blue">${escapeHtml(rotuloStatusResgate(r.status))}</span><br><small>Até ${formatarData(r.instanteValidade)}</small>${state.usuario.tipoUsuario === "EMPRESA" && r.status === "AGUARDANDO_UTILIZACAO" ? `<br><button class="btn btn-sm btn-primary" onclick="alterarEstadoResgate('${r.id}','CONFIRMADO')">Confirmar uso</button> <button class="btn btn-sm btn-secondary" onclick="alterarEstadoResgate('${r.id}','CANCELADO')">Cancelar</button>` : ""}</td>
     </tr>`
     )
     .join("");
 }
 
-// =============================================================================
-// Notificações por E-mail
-// =============================================================================
-async function carregarNotificacoes() {
-  const container = document.getElementById("lista-notificacoes");
-  const { status, data } = await apiFetch("/api/notificacoes");
-  if (status !== 200 || !data.sucesso) {
-    container.innerHTML = `<p class="empty-row">Não foi possível carregar as notificações.</p>`;
+function rotuloStatusResgate(status) {
+  return { SOLICITADO: "Solicitado", AGUARDANDO_UTILIZACAO: "Aguardando uso", CONFIRMADO: "Utilizado", CANCELADO: "Cancelado", EXPIRADO: "Expirado" }[status] || status;
+}
+
+window.alterarEstadoResgate = async (id, status) => {
+  const { status: code, data } = await apiFetch(`/api/resgates/${id}/status`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+  if (code === 200 && data.sucesso) {
+    showAlert(data.mensagem, "success");
+    await carregarResgates();
+    await carregarExtrato();
+  } else showAlert(data.erro || "Não foi possível atualizar o resgate.", "error");
+};
+
+async function carregarConfiguracoes() {
+  const container = document.getElementById("configuracoes-sistema");
+  const form = document.getElementById("form-configuracoes");
+  if (!state.usuario) {
+    container.textContent = "Faça login para consultar as configurações.";
+    form.hidden = true;
+    for (const input of form.querySelectorAll("input, button")) input.disabled = true;
     return;
   }
-  state.notificacoes = data.dados || [];
-  if (!state.notificacoes.length) {
-    container.innerHTML = `<p class="empty-row">Nenhum e-mail enviado ainda. Realize uma transferência de moedas ou um resgate de vantagem.</p>`;
-    return;
+  const { status, data } = await apiFetch("/api/configuracoes");
+  if (status !== 200 || !data.sucesso) { container.textContent = data.erro || "Falha ao carregar configurações."; return; }
+  const nomes = { moedas_por_semestre: "Crédito por semestre", validade_cupom_dias: "Validade dos cupons", percentual_beneficio_maximo: "Desconto máximo", limite_moedas_por_resgate: "Limite por resgate" };
+  const unidades = { moedas_por_semestre: "moedas", validade_cupom_dias: "dias", percentual_beneficio_maximo: "%", limite_moedas_por_resgate: "moedas" };
+  container.innerHTML = (data.dados || []).map((c) => `<p><span>${escapeHtml(nomes[c.chave] || c.chave)}</span><strong>${formatarNumero(c.valor)} ${unidades[c.chave] || ""}</strong></p>`).join("");
+  for (const setting of data.dados || []) {
+    const input = form.elements.namedItem(setting.chave);
+    if (input) input.value = setting.valor;
   }
-  container.innerHTML = state.notificacoes
-    .map(
-      (n) => `
-    <div class="notif-item">
-      <div class="notif-header">
-        <div>
-          <span class="badge badge-blue">${escapeHtml(n.tipo)}</span>
-          <strong>${escapeHtml(n.assunto)}</strong>
-        </div>
-        <small class="text-muted">Para: ${escapeHtml(n.destinatarioNome)} (${escapeHtml(n.destinatarioEmail)}) • ${escapeHtml(n.criadoEm)}</small>
-      </div>
-      <div class="notif-body">${escapeHtml(n.corpo)}</div>
-    </div>`
-    )
-    .join("");
+  form.hidden = state.usuario.tipoUsuario !== "PROFESSOR";
+  for (const input of form.querySelectorAll("input")) input.disabled = state.usuario.tipoUsuario !== "PROFESSOR";
 }
 
 // =============================================================================
@@ -535,31 +607,49 @@ async function carregarNotificacoes() {
 // =============================================================================
 document.addEventListener("DOMContentLoaded", async () => {
   initTabs();
+  document.querySelectorAll("[data-open-tab]").forEach((botao) => {
+    botao.addEventListener("click", () => abrirAbaCadastro(botao.dataset.openTab));
+  });
 
   // Login
   document.getElementById("form-login").addEventListener("submit", async (e) => {
     e.preventDefault();
     await fazerLogin(
       document.getElementById("login-email").value,
-      document.getElementById("login-senha").value
+      document.getElementById("login-senha").value,
+      document.getElementById("login-perfil").value
     );
   });
 
-  document.querySelectorAll("[data-demo-role]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const role = btn.dataset.demoRole;
-      const creds = {
-        ALUNO: ["pedro.queiroz@sga.pucminas.br", "Aluno@2026"],
-        PROFESSOR: ["milena.adao@pucminas.br", "Prof@2026"],
-        EMPRESA: ["contato@livrariauniversitaria.com.br", "Parceiro@2026"],
-      }[role];
-      if (creds) await fazerLogin(creds[0], creds[1]);
+  document.getElementById("professor-instituicao").addEventListener("change", (event) => carregarDepartamentos(event.target.value));
+  document.getElementById("form-professor").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const payload = {
+      nome: document.getElementById("professor-nome").value,
+      email: document.getElementById("professor-email").value,
+      cpf: document.getElementById("professor-cpf").value,
+      instituicaoId: document.getElementById("professor-instituicao").value,
+      departamentoId: document.getElementById("professor-departamento").value,
+      senha: document.getElementById("professor-senha").value,
+    };
+    const { status, data } = await apiFetch("/api/professores", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     });
+    if (status === 201 && data.sucesso) {
+      showAlert(data.mensagem, "success");
+      document.getElementById("login-email").value = payload.email;
+      document.getElementById("login-senha").value = payload.senha;
+      document.getElementById("login-perfil").value = "PROFESSOR";
+      document.getElementById("form-professor").reset();
+      await fazerLogin(payload.email, payload.senha, "PROFESSOR");
+    } else {
+      showAlert((data.detalhes || []).join(" ") || data.erro || "Não foi possível criar a conta.", "error");
+    }
   });
 
   document.getElementById("btn-logout").addEventListener("click", logout);
 
-  // Transferência de moedas (Professor)
+  // Envio de moedas
   document.getElementById("form-transferencia").addEventListener("submit", async (e) => {
     e.preventDefault();
     const { status, data } = await apiFetch("/api/merito/transferir", {
@@ -574,7 +664,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (status === 201 && data.sucesso) {
       showAlert(data.mensagem, "success");
       document.getElementById("transf-motivo").value = "";
-      await Promise.all([carregarSessao(), carregarExtrato(), carregarAlunos(), carregarNotificacoes()]);
+      await Promise.all([carregarSessao(), carregarExtrato(), carregarAlunos()]);
     } else {
       showAlert((data.detalhes && data.detalhes.join(" ")) || data.erro || "Erro ao enviar moedas.", "error");
     }
@@ -597,7 +687,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   document.getElementById("btn-atualizar-extrato").addEventListener("click", carregarExtrato);
-  document.getElementById("btn-atualizar-notifs").addEventListener("click", carregarNotificacoes);
+  document.getElementById("form-configuracoes").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.currentTarget).entries());
+    const { status, data } = await apiFetch("/api/configuracoes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (status === 200 && data.sucesso) { showAlert("Configurações atualizadas.", "success"); await carregarConfiguracoes(); }
+    else showAlert(data.erro || "Não foi possível salvar as configurações.", "error");
+  });
 
   // Vantagem (Empresa)
   document.getElementById("form-vantagem").addEventListener("submit", async (e) => {
@@ -619,7 +715,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       showAlert(data.mensagem, "success");
       document.getElementById("form-vantagem").reset();
       document.getElementById("vantagem-id").value = "";
-      document.getElementById("form-vantagem-titulo").textContent = "Cadastrar Vantagem (Empresa)";
+      document.getElementById("form-vantagem-titulo").textContent = "Novo benefício";
       document.getElementById("btn-cancelar-vantagem").classList.add("hidden");
       await carregarVantagens();
     } else {
@@ -630,11 +726,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btn-cancelar-vantagem").addEventListener("click", () => {
     document.getElementById("form-vantagem").reset();
     document.getElementById("vantagem-id").value = "";
-    document.getElementById("form-vantagem-titulo").textContent = "Cadastrar Vantagem (Empresa)";
+    document.getElementById("form-vantagem-titulo").textContent = "Novo benefício";
     document.getElementById("btn-cancelar-vantagem").classList.add("hidden");
   });
 
-  // Aluno CRUD
+  // Cadastro de estudantes
   document.getElementById("aluno-instituicao").addEventListener("change", (e) => {
     carregarCursosPorInstituicao(e.target.value);
   });
@@ -662,12 +758,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       showAlert(data.mensagem, "success");
       resetFormAluno();
       await carregarAlunos();
+      if (!id && !state.usuario) {
+        document.getElementById("login-email").value = payload.email;
+        document.getElementById("login-senha").value = payload.senha;
+        document.getElementById("login-perfil").value = "ALUNO";
+        await fazerLogin(payload.email, payload.senha, "ALUNO");
+      }
     } else {
       showAlert((data.detalhes && data.detalhes.join(" ")) || data.erro || "Erro ao salvar aluno.", "error");
     }
   });
 
-  // Empresa CRUD
+  // Cadastro de parceiros
   document.getElementById("busca-empresa").addEventListener("input", (e) => renderTabelaEmpresas(e.target.value));
   document.getElementById("btn-cancelar-empresa").addEventListener("click", resetFormEmpresa);
   document.getElementById("form-empresa").addEventListener("submit", async (e) => {
@@ -702,7 +804,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     carregarAlunos(),
     carregarEmpresas(),
     carregarVantagens(),
-    carregarNotificacoes(),
   ]);
+  await carregarConfiguracoes();
   await Promise.all([carregarExtrato(), carregarResgates()]);
 });

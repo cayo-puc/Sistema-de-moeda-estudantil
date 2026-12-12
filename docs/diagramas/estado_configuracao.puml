@@ -1,0 +1,11 @@
+@startuml
+title Configuração centralizada — estado de um parâmetro
+[*] --> Padrao : inicializar banco / inserir padrão
+Padrao --> Vigente : consultar / carregar valor
+Vigente --> Vigente : atualizar [perfil = PROFESSOR e valor válido] / persistir e registrar data
+Vigente --> Vigente : atualizar [valor inválido ou chave desconhecida] / rejeitar sem alteração
+note right of Vigente
+  Cada parâmetro é sempre vigente.
+  A edição preserva o valor anterior quando a validação falha.
+end note
+@enduml

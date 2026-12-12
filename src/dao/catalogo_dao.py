@@ -15,7 +15,7 @@ class CatalogoDAO:
         self.db = db_manager
 
     def listar_instituicoes(self) -> List[InstituicaoEnsino]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute("SELECT id, nome, sigla, criado_em FROM instituicoes_ensino ORDER BY nome ASC")
             return [
@@ -29,7 +29,7 @@ class CatalogoDAO:
             ]
 
     def buscar_instituicao_por_id(self, instituicao_id: str) -> Optional[InstituicaoEnsino]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute("SELECT id, nome, sigla, criado_em FROM instituicoes_ensino WHERE id = ?", (instituicao_id,))
             row = cur.fetchone()
@@ -43,7 +43,7 @@ class CatalogoDAO:
             )
 
     def listar_cursos(self, instituicao_id: Optional[str] = None) -> List[Curso]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             if instituicao_id:
                 cur.execute(
@@ -61,8 +61,27 @@ class CatalogoDAO:
                 for row in cur.fetchall()
             ]
 
+    def listar_departamentos(self, instituicao_id: Optional[str] = None) -> list[dict]:
+        with self.db.connection() as conn:
+            cur = conn.cursor()
+            if instituicao_id:
+                cur.execute(
+                    "SELECT id, instituicao_id, nome FROM departamentos WHERE instituicao_id = ? ORDER BY nome ASC",
+                    (instituicao_id,),
+                )
+            else:
+                cur.execute("SELECT id, instituicao_id, nome FROM departamentos ORDER BY nome ASC")
+            return [dict(row) for row in cur.fetchall()]
+
+    def buscar_departamento_por_id(self, departamento_id: str) -> Optional[dict]:
+        with self.db.connection() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT id, instituicao_id, nome FROM departamentos WHERE id = ?", (departamento_id,))
+            row = cur.fetchone()
+            return dict(row) if row else None
+
     def buscar_curso_por_id(self, curso_id: str) -> Optional[Curso]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute("SELECT id, instituicao_id, nome FROM cursos WHERE id = ?", (curso_id,))
             row = cur.fetchone()
@@ -75,7 +94,7 @@ class CatalogoDAO:
             )
 
     def email_ja_cadastrado(self, email: str, ignorar_usuario_id: Optional[str] = None) -> bool:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             if ignorar_usuario_id:
                 cur.execute(

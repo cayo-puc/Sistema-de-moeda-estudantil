@@ -94,7 +94,7 @@ class NotificacaoService:
         return email_aluno, email_empresa
 
     def listar_notificacoes(self, destinatario_email: Optional[str] = None, limite: int = 30) -> List[NotificacaoEmail]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             if destinatario_email:
                 cur.execute(

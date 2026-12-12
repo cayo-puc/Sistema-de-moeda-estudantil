@@ -1,0 +1,82 @@
+@startuml
+title Configuração centralizada — visão geral
+|Professor autenticado|
+start
+:Solicitar configurações;
+|API / Autorização|
+:Validar token;
+if (Perfil PROFESSOR para editar?) then (sim)
+  |Professor autenticado|
+  :Enviar valores;
+  |ConfiguracaoService|
+  :Validar chaves, inteiros e limites;
+  if (Dados válidos?) then (sim)
+    |Banco SQLite|
+    :Atualizar parâmetros em transação;
+    |ConfiguracaoService|
+    :Retornar valores vigentes;
+  else (não)
+    :Retornar erro sem persistir;
+  endif
+else (não / somente consulta)
+  |ConfiguracaoService|
+  :Retornar configurações ao usuário autenticado;
+endif
+stop
+@enduml
+*** Add File: C:\Users\joaom\OneDrive\Área de Trabalho\tis3\ramon\Sistema-de-moeda-estudantil\docs\diagramas\estado_resgate.puml
+@startuml
+title Resgate — ciclo de vida
+[*] --> Solicitado : iniciar solicitação
+Solicitado --> AguardandoUtilizacao : débito, resgate e cupom persistidos atomicamente
+Solicitado --> Cancelado : cancelar antes da emissão
+AguardandoUtilizacao --> Confirmado : empresa confirma cupom válido
+AguardandoUtilizacao --> Cancelado : empresa cancela / crédito compensatório
+AguardandoUtilizacao --> Expirado : validade do cupom atingida
+Confirmado --> [*]
+Cancelado --> [*]
+Expirado --> [*]
+note right of Confirmado
+  Estados finais: não há retorno a solicitado nem cancelamento após confirmação.
+end note
+note right of Expirado
+  Expiração somente quando instante_validade <= agora.
+end note
+@enduml
+*** Add File: C:\Users\joaom\OneDrive\Área de Trabalho\tis3\ramon\Sistema-de-moeda-estudantil\docs\diagramas\visao_geral_resgate.puml
+@startuml
+title Resgate de vantagem — visão geral
+|Aluno|
+start
+:Solicitar resgate;
+|VantagemController|
+:Delegar ao ResgateDAO;
+|ResgateDAO|
+:Ler limite e validade configurados;
+:Validar vantagem, conta e saldo;
+if (Disponível e saldo suficiente?) then (sim)
+  :Atualizar saldo;
+  :Registrar débito, resgate e cupom com validade;
+  note right
+    Transação única garante atomicidade do lançamento.
+  end note
+  |NotificacaoService|
+  :Enviar cupom ao aluno e à empresa;
+  |Empresa parceira|
+  :Consultar resgate;
+  if (Cupom válido e apresentado?) then (sim)
+    :Confirmar;
+  else (cancelar)
+    |ResgateDAO|
+    :Validar propriedade e transição;
+    :Criar movimentação compensatória;
+    :Restituir saldo e marcar cancelado;
+  endif
+else (não)
+  |VantagemController|
+  :Retornar falha sem alterar saldo;
+endif
+|ResgateDAO|
+:Na consulta, marcar cupons vencidos como expirados;
+stop
+@enduml

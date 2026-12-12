@@ -33,6 +33,12 @@ Sistema web desenvolvido em arquitetura **MVC (Model-View-Controller)** para est
   - Diagrama de Implantação UML: [diagrama-implantacao.puml](diagrama-implantacao.puml) | [diagrama-implantacao.svg](diagrama-implantacao.svg)
   - Configuração de Deploy: [render.yaml](render.yaml) (Back-end WSGI/Gunicorn) e [vercel.json](vercel.json) (Front-end estático + proxy `/api/*`)
 
+### Release 03 (Lab05S01)
+- **Funcionalidades:** [configuração centralizada](docs/DECISOES_ARQUITETURAIS.md) e ciclo de vida dos resgates, incluindo validade de cupons, confirmação/cancelamento e compensação financeira.
+- **Documentação:** [auditoria](docs/RELATORIO_AUDITORIA.md), [decisões arquiteturais](docs/DECISOES_ARQUITETURAIS.md), [implementação](docs/IMPLEMENTACAO.md), [testes](docs/TESTES.md) e [diagramas UML](docs/diagramas/).
+- **Configuração:** professor autenticado pode editar parâmetros na aba “Configurações”; outros perfis autenticados podem consultá-los.
+- **Resgates:** empresa parceira confirma ou cancela resgates próprios na aba “Vantagens & Cupons”. Cupom expira conforme validade configurada, ao consultar a lista de resgates.
+
 ---
 
 ## 🚀 Como Executar Localmente

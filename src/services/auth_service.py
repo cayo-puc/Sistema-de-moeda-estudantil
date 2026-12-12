@@ -27,7 +27,7 @@ class AuthService:
         if not email_norm or not senha:
             return None
 
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(
                 """
@@ -53,7 +53,7 @@ class AuthService:
             return {"token": token, "usuario": usuario_info}
 
     def buscar_usuario_por_id(self, usuario_id: str) -> Optional[Dict[str, Any]]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(
                 """

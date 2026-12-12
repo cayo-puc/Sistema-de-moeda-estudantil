@@ -28,6 +28,7 @@ from src.controllers.vantagem_controller import VantagemController
 from src.dao.catalogo_dao import CatalogoDAO
 from src.services.auth_service import AuthService
 from src.services.notificacao_service import NotificacaoService
+from src.services.configuracao_service import ConfiguracaoService
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 VIEWS_DIR = os.path.join(BASE_DIR, "src", "views")
@@ -52,12 +53,13 @@ class MoedaEstudantilWSGIApp:
 
         self.auth_service = AuthService(self.db_manager)
         self.notificacao_service = NotificacaoService(self.db_manager)
+        self.configuracao_service = ConfiguracaoService(self.db_manager)
 
         self.aluno_controller = AlunoController(self.db_manager)
         self.empresa_controller = EmpresaParceiraController(self.db_manager)
         self.auth_controller = AuthController(self.db_manager, self.auth_service)
-        self.merito_controller = MeritoController(self.db_manager, self.notificacao_service)
-        self.vantagem_controller = VantagemController(self.db_manager, self.notificacao_service)
+        self.merito_controller = MeritoController(self.db_manager, self.notificacao_service, self.configuracao_service)
+        self.vantagem_controller = VantagemController(self.db_manager, self.notificacao_service, self.configuracao_service)
         self.catalogo_dao = CatalogoDAO(self.db_manager)
 
     def __call__(self, environ, start_response):
@@ -108,6 +110,23 @@ class MoedaEstudantilWSGIApp:
                 status, res = self.auth_controller.perfil_atual(usuario["sub"])
                 return self._json_response(status, res, start_response)
 
+            if path == "/api/configuracoes":
+                if method == "GET":
+                    usuario, erro = self._exigir_autenticacao(environ)
+                    if erro:
+                        return self._json_response(erro[0], erro[1], start_response)
+                    return self._json_response(200, {"sucesso": True, "dados": self.configuracao_service.listar()}, start_response)
+                if method == "PUT":
+                    usuario, erro = self._exigir_autenticacao(environ, perfis_permitidos=("PROFESSOR",))
+                    if erro:
+                        return self._json_response(erro[0], erro[1], start_response)
+                    payload = self._read_json_body(environ)
+                    try:
+                        dados = self.configuracao_service.atualizar(payload)
+                    except ValueError as exc:
+                        return self._json_response(400, {"sucesso": False, "erro": str(exc)}, start_response)
+                    return self._json_response(200, {"sucesso": True, "dados": dados}, start_response)
+
             # 3. Rotas de Catálogo Acadêmico Pré-Cadastrado
             if method == "GET" and path == "/api/instituicoes":
                 insts = [i.to_dict() for i in self.catalogo_dao.listar_instituicoes()]
@@ -118,8 +137,17 @@ class MoedaEstudantilWSGIApp:
                 cursos = [c.to_dict() for c in self.catalogo_dao.listar_cursos(inst_id)]
                 return self._json_response(200, {"sucesso": True, "dados": cursos}, start_response)
 
+            if method == "GET" and path == "/api/departamentos":
+                inst_id = query_params.get("instituicaoId", [None])[0]
+                departamentos = self.catalogo_dao.listar_departamentos(inst_id)
+                return self._json_response(200, {"sucesso": True, "dados": departamentos}, start_response)
+
             if method == "GET" and path == "/api/professores":
                 status, res = self.merito_controller.listar_professores()
+                return self._json_response(status, res, start_response)
+            if method == "POST" and path == "/api/professores":
+                payload = self._read_json_body(environ)
+                status, res = self.merito_controller.criar_professor(payload)
                 return self._json_response(status, res, start_response)
 
             # 4. Rotas REST CRUD de Aluno (`/api/alunos` e `/api/alunos/<id>`)
@@ -249,6 +277,16 @@ class MoedaEstudantilWSGIApp:
                     status, res = self.vantagem_controller.listar_resgates_aluno(usuario["sub"])
                 else:
                     status, res = self.vantagem_controller.listar_resgates_empresa(usuario["sub"])
+                return self._json_response(status, res, start_response)
+
+            match_estado_resgate = re.match(r"^/api/resgates/([^/]+)/status$", path)
+            if match_estado_resgate and method == "PUT":
+                usuario, erro = self._exigir_autenticacao(environ, perfis_permitidos=("EMPRESA",))
+                if erro:
+                    return self._json_response(erro[0], erro[1], start_response)
+                payload = self._read_json_body(environ)
+                destino = str(payload.get("status") or "").strip().upper()
+                status, res = self.vantagem_controller.alterar_status_resgate(usuario["sub"], match_estado_resgate.group(1), destino)
                 return self._json_response(status, res, start_response)
 
             # 8. Caixa de Notificações por E-mail

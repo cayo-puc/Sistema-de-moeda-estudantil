@@ -55,7 +55,7 @@ class VantagemDAO(GenericDAO[Vantagem]):
         return self.buscar_por_id(vantagem.id)
 
     def buscar_por_id(self, id_entidade: str) -> Optional[Vantagem]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(self._SELECT_BASE + " WHERE v.id = ?", (id_entidade,))
             row = cur.fetchone()
@@ -71,7 +71,7 @@ class VantagemDAO(GenericDAO[Vantagem]):
             params.append(empresa_id)
 
         where_clause = f" WHERE {' AND '.join(filtros)}" if filtros else ""
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(self._SELECT_BASE + where_clause + " ORDER BY v.criado_em DESC", params)
             return [Vantagem.from_row(row) for row in cur.fetchall()]

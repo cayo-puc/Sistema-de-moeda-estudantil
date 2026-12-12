@@ -3,56 +3,63 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistema de Moeda Estudantil — PUC Minas (Lab04S02)</title>
+  <title>Campus Coin | Moeda estudantil</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <div class="brand-badge">PUC Minas • Release 2 (Lab04S02)</div>
-        <h1>Sistema de Moeda Estudantil</h1>
-        <p>Arquitetura MVC • ORM &amp; Padrão DAO • Mérito, Vantagens, Cupons e Notificações</p>
+        <div class="brand-lockup"><span class="brand-mark" aria-hidden="true">C</span><div><div class="brand-badge">CAMPUS COIN</div><h1>Moeda estudantil</h1></div></div>
+        <p>Reconheça conquistas. Aproveite benefícios.</p>
       </div>
       <div class="stats-bar">
         <div class="stat-pill">
-          <span class="stat-label">Alunos</span>
+          <span class="stat-label">Estudantes</span>
           <strong id="stat-alunos">0</strong>
         </div>
         <div class="stat-pill">
-          <span class="stat-label">Empresas</span>
+          <span class="stat-label">Parceiros</span>
           <strong id="stat-empresas">0</strong>
         </div>
         <div class="stat-pill">
-          <span class="stat-label">Vantagens</span>
+          <span class="stat-label">Benefícios</span>
           <strong id="stat-vantagens">0</strong>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">Instituições</span>
-          <strong id="stat-instituicoes">0</strong>
         </div>
       </div>
     </div>
   </header>
 
   <main class="container main-content">
-    <!-- Barra de Autenticação (HU-05) -->
     <section class="card auth-bar" id="auth-section">
       <div id="auth-logged-out" class="auth-row">
         <div class="auth-info">
-          <strong>🔐 Autenticação (HU-05)</strong>
-          <span class="card-subtitle">Entre como Aluno, Professor ou Empresa Parceira para realizar operações autenticadas.</span>
+          <strong>Acesse sua conta</strong>
+          <span class="card-subtitle">Consulte sua carteira e acompanhe seus benefícios.</span>
         </div>
         <form id="form-login" class="auth-form">
-          <input type="email" id="login-email" placeholder="E-mail" required />
-          <input type="password" id="login-senha" placeholder="Senha" required />
+          <select id="login-perfil" aria-label="Tipo de conta" required>
+            <option value="ALUNO">Estudante</option>
+            <option value="PROFESSOR">Professor</option>
+            <option value="EMPRESA">Parceiro</option>
+          </select>
+          <input type="email" id="login-email" placeholder="E-mail" autocomplete="username" aria-label="E-mail" required />
+          <input type="password" id="login-senha" placeholder="Senha" autocomplete="current-password" aria-label="Senha" required />
           <button type="submit" class="btn btn-primary">Entrar</button>
         </form>
-        <div class="demo-logins">
-          <span class="demo-label">Acesso rápido (Demo):</span>
-          <button type="button" class="btn btn-sm btn-secondary" data-demo-role="ALUNO">🎓 Aluno</button>
-          <button type="button" class="btn btn-sm btn-secondary" data-demo-role="PROFESSOR">👨‍🏫 Professor</button>
-          <button type="button" class="btn btn-sm btn-secondary" data-demo-role="EMPRESA">🏢 Empresa</button>
+        <div class="auth-onboarding">
+          <div class="demo-access">
+            <strong>Conheça o Campus Coin</strong>
+            <span>Estudante: pedro.queiroz@sga.pucminas.br · senha Aluno@2026</span>
+            <span>Professor: milena.adao@pucminas.br · senha Prof@2026</span>
+            <span>Parceiro: contato@livrariauniversitaria.com.br · senha Parceiro@2026</span>
+          </div>
+          <div class="signup-links">
+            <span>Primeira vez por aqui?</span>
+            <button type="button" class="btn btn-sm btn-secondary" data-open-tab="tab-alunos">Criar conta de estudante</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-open-tab="tab-professores">Criar conta de professor</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-open-tab="tab-empresas">Cadastrar parceiro</button>
+          </div>
         </div>
       </div>
 
@@ -73,103 +80,82 @@
 
     <!-- Navegação por Abas -->
     <nav class="tabs" role="tablist">
-      <button class="tab-btn active" data-tab="tab-merito" role="tab">
-        🏅 Mérito &amp; Extrato
-      </button>
-      <button class="tab-btn" data-tab="tab-vantagens" role="tab">
-        🎁 Vantagens &amp; Cupons
-      </button>
-      <button class="tab-btn" data-tab="tab-notificacoes" role="tab">
-        📧 E-mails Enviados
-      </button>
-      <button class="tab-btn" data-tab="tab-alunos" role="tab">
-        🎓 CRUD de Alunos (HU-01)
-      </button>
-      <button class="tab-btn" data-tab="tab-empresas" role="tab">
-        🏢 CRUD de Empresas (HU-03)
-      </button>
-      <button class="tab-btn" data-tab="tab-arquitetura" role="tab">
-        🗄️ Arquitetura &amp; Diagramas UML
-      </button>
+      <button class="tab-btn active" data-tab="tab-merito" data-roles="ALUNO,PROFESSOR" role="tab">Minha carteira</button>
+      <button class="tab-btn" data-tab="tab-vantagens" role="tab">Benefícios</button>
+      <button class="tab-btn hidden" data-tab="tab-professores" role="tab">Cadastro de professor</button>
+      <button class="tab-btn hidden" data-tab="tab-configuracoes" data-roles="PROFESSOR" role="tab">Configurações</button>
+      <button class="tab-btn hidden" data-tab="tab-alunos" role="tab">Estudantes</button>
+      <button class="tab-btn hidden" data-tab="tab-empresas" role="tab">Parceiros</button>
     </nav>
 
     <!-- Notificação / Alerta Global -->
     <div id="alert-box" class="alert hidden" role="alert"></div>
 
-    <!-- =================================================================== -->
-    <!-- ABA 1: MÉRITO E EXTRATO (HU-02, HU-06, HU-07, HU-09)                -->
-    <!-- =================================================================== -->
     <section id="tab-merito" class="tab-panel active">
       <div class="grid-layout">
-        <!-- Painel de Ações do Professor / Resumo -->
-        <div class="card form-card">
+        <div class="card form-card hidden" id="reconhecimento-card">
           <div class="card-header">
-            <h2>Distribuição de Moedas (Professor)</h2>
-            <span class="badge badge-blue">HU-06 / HU-07</span>
+            <h2>Enviar moedas</h2>
           </div>
-          <p class="card-subtitle">
-            Professores autenticados enviam moedas com motivo obrigatório (notificando o aluno por e-mail) e recebem 1.000 moedas acumuláveis por semestre.
-          </p>
+          <p class="card-subtitle">Envie moedas para reconhecer o esforço de um estudante.</p>
 
           <form id="form-transferencia">
             <div class="form-group">
-              <label for="transf-aluno">Aluno Destinatário *</label>
+              <label for="transf-aluno">Estudante</label>
               <select id="transf-aluno" required>
                 <option value="">Selecione o aluno...</option>
               </select>
             </div>
             <div class="form-group">
-              <label for="transf-quantidade">Quantidade de Moedas *</label>
+              <label for="transf-quantidade">Quantidade de moedas</label>
               <input type="number" id="transf-quantidade" min="1" value="50" required />
             </div>
             <div class="form-group">
-              <label for="transf-motivo">Motivo do Reconhecimento (Obrigatório) *</label>
-              <textarea id="transf-motivo" rows="3" required placeholder="Ex.: Excelente participação nas aulas de Projeto de Software..."></textarea>
+              <label for="transf-motivo">Mensagem</label>
+              <textarea id="transf-motivo" rows="3" required placeholder="Conte o que essa conquista representa"></textarea>
             </div>
             <div class="form-actions">
-              <button type="submit" class="btn btn-primary">Enviar Moedas</button>
+              <button type="submit" class="btn btn-primary">Enviar moedas</button>
             </div>
           </form>
 
           <hr class="divider" />
 
-          <div class="credito-semestral-box">
-            <h3>Crédito Semestral Acumulado (HU-06)</h3>
-            <p class="card-subtitle">Adiciona +1.000 moedas ao saldo corrente do professor para o semestre letivo.</p>
+          <div class="credito-semestral-box hidden" id="credito-semestral-box">
+            <h3>Crédito do semestre</h3>
+            <p class="card-subtitle">Disponibilize seu saldo para novas conquistas.</p>
             <form id="form-credito-semestral" class="inline-form">
               <input type="text" id="credito-periodo" value="2026.2" placeholder="Ex.: 2026.2" required />
-              <button type="submit" class="btn btn-secondary">+1.000 Moedas</button>
+              <button type="submit" class="btn btn-secondary">Adicionar crédito</button>
             </form>
           </div>
         </div>
 
         <!-- Consulta de Extrato (Aluno ou Professor) -->
-        <div class="card list-card">
+        <div class="card list-card" id="aluno-lista-card">
           <div class="card-header">
             <div>
-              <h2>Extrato da Conta de Moedas (HU-09)</h2>
-              <p class="card-subtitle">Histórico de créditos, envios, recebimentos e resgates do usuário autenticado</p>
+              <h2>Atividade recente</h2>
             </div>
-            <button type="button" id="btn-atualizar-extrato" class="btn btn-sm btn-secondary">Atualizar Extrato</button>
+            <button type="button" id="btn-atualizar-extrato" class="btn btn-sm btn-secondary">Atualizar</button>
           </div>
 
           <div id="extrato-resumo" class="extrato-resumo">
-            Faça login como <strong>Aluno</strong> ou <strong>Professor</strong> para visualizar seu saldo e extrato.
+            Entre para ver seu saldo e movimentações.
           </div>
 
           <div class="table-responsive">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Data/Hora</th>
-                  <th>Tipo</th>
-                  <th>Descrição &amp; Motivo</th>
-                  <th class="text-right">Quantidade</th>
+                  <th>Data</th>
+                  <th>Movimentação</th>
+                  <th class="text-right">Valor</th>
                 </tr>
               </thead>
               <tbody id="tabela-extrato-body">
                 <tr>
-                  <td colspan="4" class="empty-row">Nenhuma movimentação exibida.</td>
+                  <td colspan="3" class="empty-row">Entre para consultar suas movimentações.</td>
                 </tr>
               </tbody>
             </table>
@@ -178,56 +164,62 @@
       </div>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- ABA 2: VANTAGENS E CUPONS (HU-04, HU-10, HU-11)                     -->
-    <!-- =================================================================== -->
+    <section id="tab-configuracoes" class="tab-panel">
+      <div class="card">
+        <div class="card-header"><div><h2>Preferências do programa</h2><p class="card-subtitle">Defina os limites e prazos da comunidade.</p></div></div>
+        <div id="configuracoes-sistema" class="config-list">Faça login para consultar as configurações.</div>
+        <form id="form-configuracoes" class="form-grid settings-form">
+          <label>Moedas por semestre<input name="moedas_por_semestre" type="number" min="1" max="100000" required></label>
+          <label>Validade do cupom (dias)<input name="validade_cupom_dias" type="number" min="1" max="100000" required></label>
+          <label>Percentual máximo de benefício<input name="percentual_beneficio_maximo" type="number" min="1" max="100" required></label>
+          <label>Limite por resgate (moedas)<input name="limite_moedas_por_resgate" type="number" min="1" max="100000" required></label>
+          <button class="btn btn-primary" type="submit">Salvar configurações</button>
+        </form>
+      </div>
+    </section>
+
     <section id="tab-vantagens" class="tab-panel">
       <div class="grid-layout">
-        <!-- Formulário de Cadastro de Vantagem (Empresa Parceira) -->
-        <div class="card form-card">
+        <div class="card form-card hidden" id="beneficio-form-card">
           <div class="card-header">
-            <h2 id="form-vantagem-titulo">Cadastrar Vantagem (Empresa)</h2>
-            <span class="badge badge-blue">HU-04</span>
+            <h2 id="form-vantagem-titulo">Novo benefício</h2>
           </div>
-          <p class="card-subtitle">
-            Empresas parceiras autenticadas cadastram produtos ou descontos com descrição, foto e custo em moedas.
-          </p>
+          <p class="card-subtitle">Publique uma oferta para a comunidade estudantil.</p>
 
           <form id="form-vantagem">
             <input type="hidden" id="vantagem-id" />
             <div class="form-group">
-              <label for="vantagem-titulo">Título da Vantagem *</label>
+              <label for="vantagem-titulo">Nome do benefício</label>
               <input type="text" id="vantagem-titulo" required placeholder="Ex.: Desconto de 25% em Livros" />
             </div>
             <div class="form-group">
-              <label for="vantagem-custo">Custo em Moedas *</label>
+              <label for="vantagem-custo">Valor em moedas</label>
               <input type="number" id="vantagem-custo" min="1" required placeholder="Ex.: 100" />
             </div>
             <div class="form-group">
-              <label for="vantagem-foto">URL da Foto do Produto *</label>
+              <label for="vantagem-foto">Imagem</label>
               <input type="url" id="vantagem-foto" required placeholder="https://..." />
             </div>
             <div class="form-group">
-              <label for="vantagem-oferta">Detalhes da Oferta / Local de Retirada</label>
+              <label for="vantagem-oferta">Condições da oferta</label>
               <input type="text" id="vantagem-oferta" placeholder="Ex.: Válido na loja física do campus" />
             </div>
             <div class="form-group">
-              <label for="vantagem-descricao">Descrição *</label>
-              <textarea id="vantagem-descricao" rows="3" required placeholder="Descreva as condições e o benefício..."></textarea>
+              <label for="vantagem-descricao">Descrição</label>
+              <textarea id="vantagem-descricao" rows="3" required placeholder="Apresente sua oferta"></textarea>
             </div>
             <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-salvar-vantagem">Salvar Vantagem</button>
+              <button type="submit" class="btn btn-primary" id="btn-salvar-vantagem">Publicar benefício</button>
               <button type="button" class="btn btn-secondary hidden" id="btn-cancelar-vantagem">Cancelar</button>
             </div>
           </form>
         </div>
 
-        <!-- Catálogo de Vantagens + Cupons/Resgates -->
-        <div class="card list-card">
+        <div class="card list-card" id="empresa-lista-card">
           <div class="card-header">
             <div>
-              <h2>Catálogo de Vantagens Disponíveis (HU-10)</h2>
-              <p class="card-subtitle">Alunos autenticados podem resgatar benefícios e receber o cupom com código por e-mail</p>
+              <h2>Explore benefícios</h2>
+              <p class="card-subtitle">Use suas moedas para aproveitar ofertas dos parceiros.</p>
             </div>
           </div>
 
@@ -239,8 +231,7 @@
 
           <div class="card-header">
             <div>
-              <h2>Cupons e Resgates Confirmados (HU-11)</h2>
-              <p class="card-subtitle">Visão do Aluno (meus cupons) ou da Empresa Parceira (conferência presencial)</p>
+              <h2>Meus resgates</h2>
             </div>
           </div>
           <div class="table-responsive">
@@ -248,15 +239,15 @@
               <thead>
                 <tr>
                   <th>Código do Cupom</th>
-                  <th>Vantagem</th>
-                  <th>Aluno / Empresa</th>
-                  <th>Custo</th>
-                  <th>Data</th>
+                  <th>Benefício</th>
+                  <th>Estudante / parceiro</th>
+                  <th>Valor</th>
+                  <th>Status / validade</th>
                 </tr>
               </thead>
               <tbody id="tabela-resgates-body">
                 <tr>
-                  <td colspan="5" class="empty-row">Faça login como Aluno ou Empresa para consultar os cupons.</td>
+                  <td colspan="5" class="empty-row">Entre para acompanhar seus cupons e resgates.</td>
                 </tr>
               </tbody>
             </table>
@@ -265,39 +256,13 @@
       </div>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- ABA 3: NOTIFICAÇÕES POR E-MAIL (HU-08, HU-11)                       -->
-    <!-- =================================================================== -->
-    <section id="tab-notificacoes" class="tab-panel">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2>Caixa de E-mails Enviados (Notificações Automáticas)</h2>
-            <p class="card-subtitle">
-              Auditoria dos e-mails disparados pelo <code>NotificacaoService</code> (recebimento de moedas, cupom do aluno e conferência do parceiro).
-            </p>
-          </div>
-          <button type="button" id="btn-atualizar-notifs" class="btn btn-sm btn-secondary">Atualizar</button>
-        </div>
-        <div id="lista-notificacoes" class="notifs-list">
-          <p class="empty-row">Carregando notificações...</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- ABA 4: CRUD DE ALUNOS (HU-01)                                       -->
-    <!-- =================================================================== -->
     <section id="tab-alunos" class="tab-panel">
       <div class="grid-layout">
         <div class="card form-card">
           <div class="card-header">
-            <h2 id="form-aluno-titulo">Novo Cadastro de Aluno</h2>
-            <span class="badge badge-blue" id="form-aluno-modo">Modo: Criação (POST)</span>
+              <h2 id="form-aluno-titulo">Novo estudante</h2>
           </div>
-          <p class="card-subtitle">
-            Preencha os dados pessoais e acadêmicos. A instituição e o curso pertencem ao catálogo pré-cadastrado (RF01).
-          </p>
+          <p class="card-subtitle">Cadastre e mantenha os dados dos estudantes.</p>
 
           <form id="form-aluno" novalidate>
             <input type="hidden" id="aluno-id" />
@@ -319,18 +284,18 @@
             </div>
 
             <div class="form-group">
-              <label for="aluno-email">E-mail Acadêmico / Pessoal *</label>
-              <input type="email" id="aluno-email" required placeholder="aluno@sga.pucminas.br" />
+              <label for="aluno-email">E-mail</label>
+              <input type="email" id="aluno-email" required placeholder="estudante@exemplo.com" />
             </div>
 
             <div class="form-group">
-              <label for="aluno-endereco">Endereço Completo *</label>
+              <label for="aluno-endereco">Endereço</label>
               <input type="text" id="aluno-endereco" required placeholder="Rua, número, bairro, cidade - UF" />
             </div>
 
             <div class="form-row">
               <div class="form-group">
-                <label for="aluno-instituicao">Instituição de Ensino (Pré-cadastrada) *</label>
+              <label for="aluno-instituicao">Instituição de ensino</label>
                 <select id="aluno-instituicao" required>
                   <option value="">Selecione a instituição...</option>
                 </select>
@@ -344,13 +309,13 @@
             </div>
 
             <div class="form-group">
-              <label for="aluno-senha" id="aluno-senha-label">Senha de Acesso * (mín. 6 caracteres)</label>
+              <label for="aluno-senha" id="aluno-senha-label">Senha de acesso</label>
               <input type="password" id="aluno-senha" required placeholder="••••••••" />
             </div>
 
             <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-salvar-aluno">Cadastrar Aluno</button>
-              <button type="button" class="btn btn-secondary hidden" id="btn-cancelar-aluno">Cancelar Edição</button>
+              <button type="submit" class="btn btn-primary" id="btn-salvar-aluno">Cadastrar estudante</button>
+              <button type="button" class="btn btn-secondary hidden" id="btn-cancelar-aluno">Cancelar</button>
             </div>
           </form>
         </div>
@@ -358,8 +323,7 @@
         <div class="card list-card">
           <div class="card-header">
             <div>
-              <h2>Alunos Cadastrados</h2>
-              <p class="card-subtitle">Consultando <code>usuarios ⋈ alunos ⋈ contas_moedas</code> via <code>AlunoDAO</code></p>
+              <h2>Estudantes</h2>
             </div>
             <div class="search-box">
               <input type="search" id="busca-aluno" placeholder="Buscar por nome, CPF, e-mail..." />
@@ -388,19 +352,31 @@
       </div>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- ABA 5: CRUD DE EMPRESAS PARCEIRAS (HU-03)                           -->
-    <!-- =================================================================== -->
+    <section id="tab-professores" class="tab-panel">
+      <div class="grid-layout">
+        <div class="card form-card">
+          <div class="card-header"><h2>Criar conta de professor</h2></div>
+          <p class="card-subtitle">Cadastre-se para testar o envio de moedas e o reconhecimento de estudantes.</p>
+          <form id="form-professor" novalidate>
+            <div class="form-group"><label for="professor-nome">Nome completo</label><input id="professor-nome" required placeholder="Seu nome" /></div>
+            <div class="form-group"><label for="professor-email">E-mail</label><input id="professor-email" type="email" required placeholder="voce@instituicao.edu.br" /></div>
+            <div class="form-group"><label for="professor-cpf">CPF</label><input id="professor-cpf" required maxlength="14" placeholder="000.000.000-00" /></div>
+            <div class="form-group"><label for="professor-instituicao">Instituição</label><select id="professor-instituicao" required><option value="">Selecione a instituição...</option></select></div>
+            <div class="form-group"><label for="professor-departamento">Departamento</label><select id="professor-departamento" required disabled><option value="">Selecione a instituição primeiro...</option></select></div>
+            <div class="form-group"><label for="professor-senha">Senha (mínimo 6 caracteres)</label><input id="professor-senha" type="password" required minlength="6" autocomplete="new-password" /></div>
+            <div class="form-actions"><button type="submit" class="btn btn-primary">Criar conta de professor</button></div>
+          </form>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-empresas" class="tab-panel">
       <div class="grid-layout">
         <div class="card form-card">
           <div class="card-header">
-            <h2 id="form-empresa-titulo">Nova Empresa Parceira</h2>
-            <span class="badge badge-blue" id="form-empresa-modo">Modo: Criação (POST)</span>
+            <h2 id="form-empresa-titulo">Novo parceiro</h2>
           </div>
-          <p class="card-subtitle">
-            Empresas parceiras oferecem vantagens e descontos aos alunos em troca de moedas estudantis (RF03).
-          </p>
+          <p class="card-subtitle">Gerencie os estabelecimentos participantes do programa.</p>
 
           <form id="form-empresa" novalidate>
             <input type="hidden" id="empresa-id" />
@@ -417,11 +393,11 @@
 
             <div class="form-row">
               <div class="form-group">
-                <label for="empresa-identificador">CNPJ / Identificador *</label>
+                <label for="empresa-identificador">CNPJ</label>
                 <input type="text" id="empresa-identificador" maxlength="20" required placeholder="00.000.000/0001-00" />
               </div>
               <div class="form-group">
-                <label for="empresa-email">E-mail Corporativo *</label>
+                <label for="empresa-email">E-mail de contato</label>
                 <input type="email" id="empresa-email" required placeholder="contato@empresa.com.br" />
               </div>
             </div>
@@ -437,8 +413,8 @@
             </div>
 
             <div class="form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-salvar-empresa">Cadastrar Empresa</button>
-              <button type="button" class="btn btn-secondary hidden" id="btn-cancelar-empresa">Cancelar Edição</button>
+              <button type="submit" class="btn btn-primary" id="btn-salvar-empresa">Cadastrar parceiro</button>
+              <button type="button" class="btn btn-secondary hidden" id="btn-cancelar-empresa">Cancelar</button>
             </div>
           </form>
         </div>
@@ -446,8 +422,7 @@
         <div class="card list-card">
           <div class="card-header">
             <div>
-              <h2>Empresas Parceiras Cadastradas</h2>
-              <p class="card-subtitle">Consultando <code>usuarios ⋈ empresas_parceiras</code> via <code>EmpresaParceiraDAO</code></p>
+              <h2>Parceiros</h2>
             </div>
             <div class="search-box">
               <input type="search" id="busca-empresa" placeholder="Buscar por nome, razão social, CNPJ..." />
@@ -476,72 +451,10 @@
       </div>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- ABA 6: ARQUITETURA & DIAGRAMAS UML (Lab03S02 -> Lab04S02)           -->
-    <!-- =================================================================== -->
-    <section id="tab-arquitetura" class="tab-panel">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2>Arquitetura MVC, Persistência (ORM/DAO) e Diagramas UML</h2>
-            <p class="card-subtitle">Documentação visual completa da Release 1 e Release 2 (Lab03S01 até Lab04S02)</p>
-          </div>
-        </div>
-
-        <div class="arch-cards">
-          <div class="arch-box">
-            <h3>1. Mapeamento Objeto-Relacional (ORM)</h3>
-            <p>
-              <strong>Joined Table Inheritance</strong>: a tabela base <code>usuarios</code> armazena credenciais e
-              perfis, enquanto <code>alunos</code>, <code>professores</code> e <code>empresas_parceiras</code>
-              estendem a chave primária com <code>ON DELETE CASCADE</code>.
-            </p>
-          </div>
-          <div class="arch-box">
-            <h3>2. Padrão DAO &amp; Transações</h3>
-            <p>
-              <code>AlunoDAO</code>, <code>ProfessorDAO</code>, <code>EmpresaParceiraDAO</code>,
-              <code>MovimentacaoDAO</code>, <code>VantagemDAO</code> e <code>ResgateDAO</code> encapsulam todo acesso
-              SQL sob transações atômicas (<em>Unit of Work</em>).
-            </p>
-          </div>
-          <div class="arch-box">
-            <h3>3. Segurança, Notificação e Nuvem</h3>
-            <p>
-              Autenticação via token HMAC-SHA256 e hash PBKDF2-SHA256, notificações por e-mail via
-              <code>NotificacaoService</code> (SMTP + auditoria) e deploy preparado para <strong>Vercel</strong> e
-              <strong>Render</strong>.
-            </p>
-          </div>
-        </div>
-
-        <div class="er-diagram-container">
-          <h3>Diagrama de Implantação (Deployment Diagram — Lab04S02)</h3>
-          <img src="/diagrama-implantacao.svg" alt="Diagrama de Implantação" class="er-svg-preview" />
-        </div>
-
-        <div class="er-diagram-container">
-          <h3>Diagrama de Visão Geral de Interação (Interaction Overview — Lab04S01)</h3>
-          <img src="/diagrama-visao-geral-interacao.svg" alt="Diagrama de Visão Geral de Interação" class="er-svg-preview" />
-        </div>
-
-        <div class="er-diagram-container">
-          <h3>Diagramas de Sequência (Sequence Diagrams — Lab04S01)</h3>
-          <img src="/diagrama-sequencia.svg" alt="Diagramas de Sequência" class="er-svg-preview" />
-        </div>
-
-        <div class="er-diagram-container">
-          <h3>Diagrama Entidade-Relacionamento (MER — Lab03S02)</h3>
-          <img src="/modelo-er.svg" alt="Modelo Entidade-Relacionamento" class="er-svg-preview" />
-        </div>
-      </div>
-    </section>
   </main>
 
   <footer class="footer">
-    <div class="container">
-      PUC Minas • Engenharia de Software • Projeto de Software (Lab 03 &amp; Lab 04) — Release 2 (Lab04S02)
-    </div>
+    <div class="container">Campus Coin <span>•</span> Reconhecimento que circula.</div>
   </footer>
 
   <script src="app.js"></script>

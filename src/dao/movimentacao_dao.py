@@ -26,7 +26,7 @@ class MovimentacaoDAO:
         self.db = db_manager
 
     def consultar_saldo(self, usuario_id: str) -> int:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute("SELECT saldo_atual FROM contas_moedas WHERE usuario_id = ?", (usuario_id,))
             row = cur.fetchone()
@@ -129,11 +129,11 @@ class MovimentacaoDAO:
                 "saldoAlunoAtual": int(destino["saldo_atual"]) + quantidade,
             }
 
-    def conceder_credito_semestral(self, professor_id: str, periodo: str) -> Dict[str, Any]:
-        """Credita 1.000 moedas acumuláveis ao saldo do professor para o período (ex: '2026.2')."""
+    def conceder_credito_semestral(self, professor_id: str, periodo: str, quantidade: int = 1000) -> Dict[str, Any]:
+        """Credita a quantidade configurada ao saldo do professor para o período (ex: '2026.2')."""
         agora = instante_atual_iso()
         mov_id = gerar_uuid()
-        quantidade = 1000
+        quantidade = int(quantidade)
 
         with self.db.transaction() as conn:
             cur = conn.cursor()
@@ -192,7 +192,7 @@ class MovimentacaoDAO:
 
     def consultar_extrato(self, usuario_id: str, tipo_usuario: str) -> Dict[str, Any]:
         """Retorna saldo atual e histórico cronológico de movimentações do titular."""
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(
                 "SELECT id, saldo_atual, atualizado_em FROM contas_moedas WHERE usuario_id = ?",
@@ -310,6 +310,19 @@ class MovimentacaoDAO:
                         "motivo": f"Cupom {row['codigo_conferencia']}" if row["codigo_conferencia"] else "Resgate confirmado",
                         "codigoConferencia": row["codigo_conferencia"],
                     })
+
+                # Créditos compensatórios por cancelamento de resgate
+                cur.execute(
+                    """
+                    SELECT m.id, m.quantidade, m.instante, e.resgate_id
+                    FROM estornos_resgate e
+                    JOIN movimentacoes m ON m.id = e.movimentacao_id
+                    WHERE e.conta_destino_id = ?
+                    """,
+                    (conta_id,),
+                )
+                for row in cur.fetchall():
+                    transacoes.append({"id": row["id"], "tipo": "ESTORNO_RESGATE", "direcao": "ENTRADA", "quantidade": row["quantidade"], "instante": row["instante"], "descricao": f"Estorno do resgate {row['resgate_id']}", "contraparte": "Sistema", "motivo": f"Compensação do resgate {row['resgate_id']}", "resgateIdOriginal": row["resgate_id"]})
 
             transacoes.sort(key=lambda item: item["instante"], reverse=True)
             return {

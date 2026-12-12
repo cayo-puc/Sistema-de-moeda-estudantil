@@ -1,0 +1,19 @@
+@startuml
+title Resgate — ciclo de vida
+[*] --> Solicitado : aluno solicita resgate
+Solicitado --> AguardandoUtilizacao : débito, resgate e cupom persistidos atomicamente
+AguardandoUtilizacao --> Confirmado : empresa confirma cupom válido
+AguardandoUtilizacao --> Cancelado : empresa cancela / crédito compensatório
+AguardandoUtilizacao --> Expirado : instante_validade <= agora
+Confirmado --> [*]
+Cancelado --> [*]
+Expirado --> [*]
+note right of Solicitado
+  SOLICITADO existe dentro da transação
+  de emissão; falha faz rollback e não
+  deixa resgate parcial persistido.
+end note
+note right of Confirmado
+  Estados finais não podem ser reabertos.
+end note
+@enduml

@@ -7,6 +7,7 @@ Implementa:
 """
 
 from typing import Any, Dict, Optional, Tuple
+import re
 
 from src.config.database import DatabaseManager
 from src.dao.movimentacao_dao import SaldoInsuficienteError
@@ -14,12 +15,14 @@ from src.dao.resgate_dao import ResgateDAO, VantagemIndisponivelError
 from src.dao.vantagem_dao import VantagemDAO
 from src.models.entities import Vantagem, gerar_uuid
 from src.services.notificacao_service import NotificacaoService
+from src.services.configuracao_service import ConfiguracaoService
 
 
 class VantagemController:
-    def __init__(self, db_manager: DatabaseManager, notificacao_service: NotificacaoService | None = None):
+    def __init__(self, db_manager: DatabaseManager, notificacao_service: NotificacaoService | None = None, configuracao_service: ConfiguracaoService | None = None):
         self.vantagem_dao = VantagemDAO(db_manager)
-        self.resgate_dao = ResgateDAO(db_manager)
+        self.configuracao_service = configuracao_service or ConfiguracaoService(db_manager)
+        self.resgate_dao = ResgateDAO(db_manager, self.configuracao_service)
         self.notificacao_service = notificacao_service or NotificacaoService(db_manager)
 
     def listar_vantagens(
@@ -123,8 +126,7 @@ class VantagemController:
         return 201, {
             "sucesso": True,
             "mensagem": (
-                f"Vantagem resgatada! Cupom {resgate['codigoConferencia']} "
-                f"enviado por e-mail para você e para {resgate['empresaNome']}."
+                f"Resgate concluído. Código do cupom: {resgate['codigoConferencia']}."
             ),
             "dados": {
                 "resgate": resgate,
@@ -133,6 +135,7 @@ class VantagemController:
         }
 
     def listar_resgates_aluno(self, aluno_id: str) -> Tuple[int, Dict[str, Any]]:
+        self.resgate_dao.expirar_vencidos()
         resgates = self.resgate_dao.listar_por_aluno(aluno_id)
         return 200, {
             "sucesso": True,
@@ -141,12 +144,22 @@ class VantagemController:
         }
 
     def listar_resgates_empresa(self, empresa_id: str) -> Tuple[int, Dict[str, Any]]:
+        self.resgate_dao.expirar_vencidos()
         resgates = self.resgate_dao.listar_por_empresa(empresa_id)
         return 200, {
             "sucesso": True,
             "total": len(resgates),
             "dados": [r.to_dict() for r in resgates],
         }
+
+    def alterar_status_resgate(self, empresa_id: str, resgate_id: str, status: str) -> Tuple[int, Dict[str, Any]]:
+        try:
+            atual = self.resgate_dao.transicionar_estado(resgate_id, status, empresa_id)
+        except LookupError as exc:
+            return 404, {"sucesso": False, "erro": str(exc)}
+        except ValueError as exc:
+            return 409, {"sucesso": False, "erro": str(exc)}
+        return 200, {"sucesso": True, "mensagem": "Estado do resgate atualizado.", "status": atual}
 
     def _validar_payload(self, payload: Dict[str, Any]) -> list[str]:
         erros = []
@@ -162,4 +175,8 @@ class VantagemController:
             custo = 0
         if custo <= 0:
             erros.append("O custo em moedas deve ser um número inteiro positivo.")
+        percentuais = [int(valor) for valor in re.findall(r"(\d{1,3})\s*%", str(payload.get("dadosOferta") or ""))]
+        limite_percentual = self.configuracao_service.obter_inteiro("percentual_beneficio_maximo")
+        if any(percentual <= 0 or percentual > limite_percentual for percentual in percentuais):
+            erros.append(f"O percentual da oferta deve estar entre 1% e {limite_percentual}%.")
         return erros

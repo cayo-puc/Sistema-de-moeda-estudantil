@@ -41,21 +41,47 @@ class ProfessorDAO:
         self.db = db_manager
 
     def buscar_por_id(self, professor_id: str) -> Optional[Professor]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(self._SELECT_BASE + " WHERE u.id = ?", (professor_id,))
             row = cur.fetchone()
             return Professor.from_row(row) if row else None
 
     def buscar_por_email(self, email: str) -> Optional[Professor]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(self._SELECT_BASE + " WHERE lower(u.email) = lower(?)", (email,))
             row = cur.fetchone()
             return Professor.from_row(row) if row else None
 
+    def buscar_por_cpf(self, cpf: str) -> Optional[Professor]:
+        with self.db.connection() as conn:
+            cur = conn.cursor()
+            cur.execute(self._SELECT_BASE + " WHERE p.cpf = ?", (cpf,))
+            row = cur.fetchone()
+            return Professor.from_row(row) if row else None
+
+    def criar(self, professor: Professor) -> Professor:
+        """Cria professor, perfil especializado e carteira em uma transação."""
+        with self.db.connection() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                "INSERT INTO usuarios (id, nome, email, hash_senha, tipo_usuario, criado_em, atualizado_em) "
+                "VALUES (?, ?, ?, ?, 'PROFESSOR', ?, ?)",
+                (professor.id, professor.nome, professor.email, professor.hash_senha, professor.criado_em, professor.atualizado_em),
+            )
+            cur.execute(
+                "INSERT INTO professores (usuario_id, cpf, instituicao_id, departamento_id) VALUES (?, ?, ?, ?)",
+                (professor.id, professor.cpf, professor.instituicao_id, professor.departamento_id),
+            )
+            cur.execute(
+                "INSERT INTO contas_moedas (id, usuario_id, saldo_atual) VALUES (?, ?, 0)",
+                (f"conta-{professor.id}", professor.id),
+            )
+        return self.buscar_por_id(professor.id) or professor
+
     def listar_todos(self) -> List[Professor]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(self._SELECT_BASE + " ORDER BY u.nome ASC")
             return [Professor.from_row(row) for row in cur.fetchall()]

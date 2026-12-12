@@ -86,28 +86,28 @@ class AlunoDAO(GenericDAO[Aluno]):
         return self.buscar_por_id(aluno.id)
 
     def buscar_por_id(self, id_entidade: str) -> Optional[Aluno]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(self._SELECT_BASE + " WHERE u.id = ?", (id_entidade,))
             row = cur.fetchone()
             return Aluno.from_row(row) if row else None
 
     def buscar_por_cpf(self, cpf: str) -> Optional[Aluno]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(self._SELECT_BASE + " WHERE a.cpf = ?", (cpf,))
             row = cur.fetchone()
             return Aluno.from_row(row) if row else None
 
     def buscar_por_email(self, email: str) -> Optional[Aluno]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(self._SELECT_BASE + " WHERE lower(u.email) = lower(?)", (email,))
             row = cur.fetchone()
             return Aluno.from_row(row) if row else None
 
     def listar_todos(self) -> List[Aluno]:
-        with self.db.get_connection() as conn:
+        with self.db.connection() as conn:
             cur = conn.cursor()
             cur.execute(self._SELECT_BASE + " ORDER BY u.nome ASC")
             rows = cur.fetchall()

@@ -25,7 +25,19 @@ class TipoMovimentacao(str, Enum):
 
 
 class StatusResgate(str, Enum):
+    SOLICITADO = "SOLICITADO"
+    AGUARDANDO_UTILIZACAO = "AGUARDANDO_UTILIZACAO"
     CONFIRMADO = "CONFIRMADO"
+    CANCELADO = "CANCELADO"
+    EXPIRADO = "EXPIRADO"
+
+    @classmethod
+    def pode_transicionar(cls, atual: str, destino: str) -> bool:
+        transicoes = {
+            cls.SOLICITADO.value: {cls.AGUARDANDO_UTILIZACAO.value, cls.CANCELADO.value},
+            cls.AGUARDANDO_UTILIZACAO.value: {cls.CONFIRMADO.value, cls.CANCELADO.value, cls.EXPIRADO.value},
+        }
+        return destino in transicoes.get(atual, set())
 
 
 class ResultadoAutenticacao(str, Enum):
@@ -386,8 +398,9 @@ class Resgate:
     debito_movimentacao_id: str = ""
     instante: str = field(default_factory=instante_atual_iso)
     custo_aplicado: int = 0
-    status: str = StatusResgate.CONFIRMADO.value
+    status: str = StatusResgate.AGUARDANDO_UTILIZACAO.value
     codigo_conferencia: Optional[str] = None
+    instante_validade: Optional[str] = None
     vantagem_titulo: Optional[str] = None
     vantagem_fotografia_uri: Optional[str] = None
     empresa_id: Optional[str] = None
@@ -411,6 +424,7 @@ class Resgate:
             "custoAplicado": self.custo_aplicado,
             "status": self.status,
             "codigoConferencia": self.codigo_conferencia,
+            "instanteValidade": self.instante_validade,
         }
 
 

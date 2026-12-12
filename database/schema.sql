@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS contas_moedas (
 
 CREATE TABLE IF NOT EXISTS movimentacoes (
     id VARCHAR(36) PRIMARY KEY,
-    tipo VARCHAR(30) NOT NULL CHECK (tipo IN ('CREDITO_SEMESTRAL', 'TRANSFERENCIA', 'DEBITO_RESGATE')),
+    tipo VARCHAR(30) NOT NULL CHECK (tipo IN ('CREDITO_SEMESTRAL', 'TRANSFERENCIA', 'DEBITO_RESGATE', 'ESTORNO_RESGATE')),
     quantidade INTEGER NOT NULL CHECK (quantidade > 0),
     instante TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -128,7 +128,7 @@ CREATE TABLE IF NOT EXISTS creditos_semestrais (
     conta_destino_id VARCHAR(36) NOT NULL,
     professor_id VARCHAR(36) NOT NULL,
     periodo VARCHAR(10) NOT NULL,
-    quantidade_creditada INTEGER NOT NULL DEFAULT 1000 CHECK (quantidade_creditada = 1000),
+    quantidade_creditada INTEGER NOT NULL DEFAULT 1000 CHECK (quantidade_creditada > 0),
     CONSTRAINT fk_cred_mov
         FOREIGN KEY (movimentacao_id) REFERENCES movimentacoes (id)
         ON DELETE CASCADE,
@@ -175,7 +175,8 @@ CREATE TABLE IF NOT EXISTS resgates (
     debito_movimentacao_id VARCHAR(36) NOT NULL UNIQUE,
     instante TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     custo_aplicado INTEGER NOT NULL CHECK (custo_aplicado > 0),
-    status VARCHAR(20) NOT NULL DEFAULT 'CONFIRMADO' CHECK (status IN ('CONFIRMADO')),
+    status VARCHAR(30) NOT NULL DEFAULT 'AGUARDANDO_UTILIZACAO'
+        CHECK (status IN ('SOLICITADO', 'AGUARDANDO_UTILIZACAO', 'CONFIRMADO', 'CANCELADO', 'EXPIRADO')),
     CONSTRAINT fk_resgate_aluno
         FOREIGN KEY (aluno_id) REFERENCES alunos (usuario_id)
         ON DELETE RESTRICT,
@@ -187,11 +188,21 @@ CREATE TABLE IF NOT EXISTS resgates (
         ON DELETE RESTRICT
 );
 
+CREATE TABLE IF NOT EXISTS estornos_resgate (
+    movimentacao_id VARCHAR(36) PRIMARY KEY,
+    resgate_id VARCHAR(36) NOT NULL UNIQUE,
+    conta_destino_id VARCHAR(36) NOT NULL,
+    CONSTRAINT fk_estorno_mov FOREIGN KEY (movimentacao_id) REFERENCES movimentacoes (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_estorno_resgate FOREIGN KEY (resgate_id) REFERENCES resgates (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_estorno_conta FOREIGN KEY (conta_destino_id) REFERENCES contas_moedas (id) ON DELETE RESTRICT
+);
+
 CREATE TABLE IF NOT EXISTS cupons (
     id VARCHAR(36) PRIMARY KEY,
     resgate_id VARCHAR(36) NOT NULL UNIQUE,
     codigo_conferencia VARCHAR(40) NOT NULL UNIQUE,
     instante_geracao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    instante_validade TIMESTAMP,
     CONSTRAINT fk_cupom_resgate
         FOREIGN KEY (resgate_id) REFERENCES resgates (id)
         ON DELETE CASCADE

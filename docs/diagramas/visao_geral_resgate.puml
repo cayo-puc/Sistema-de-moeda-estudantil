@@ -1,0 +1,35 @@
+@startuml
+title Resgate de vantagem — visão geral
+|Aluno|
+start
+:Solicitar resgate;
+|VantagemController|
+:Delegar ao ResgateDAO;
+|ResgateDAO|
+:Ler limite e validade configurados;
+:Validar vantagem, conta e saldo;
+if (Disponível e saldo suficiente?) then (sim)
+  :Iniciar transação;
+  :Debitar saldo;
+  :Registrar movimentação, resgate SOLICITADO e cupom;
+  :Avançar para AGUARDANDO_UTILIZACAO e confirmar transação;
+  |NotificacaoService|
+  :Enviar cupom ao aluno e à empresa;
+  |Empresa parceira|
+  :Consultar resgate;
+  if (Cupom válido e apresentado?) then (sim)
+    :Confirmar;
+  else (cancelar)
+    |ResgateDAO|
+    :Validar propriedade e transição;
+    :Criar estorno ligado ao resgate original;
+    :Restituir saldo e marcar cancelado;
+  endif
+else (não)
+  |VantagemController|
+  :Retornar falha sem alterar saldo;
+endif
+|ResgateDAO|
+:Na consulta, marcar cupons vencidos como expirados;
+stop
+@enduml

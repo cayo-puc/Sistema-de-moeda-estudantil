@@ -44,13 +44,23 @@ class DatabaseManager:
 
     def __init__(self, db_path: str = DEFAULT_DB_PATH):
         self.db_path = db_path
-        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        db_dir = os.path.dirname(os.path.abspath(self.db_path))
+        os.makedirs(db_dir, exist_ok=True)
 
     def get_connection(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
         return conn
+
+    @contextmanager
+    def connection(self):
+        """Abre uma conexão somente leitura/escrita e sempre a fecha ao sair."""
+        conn = self.get_connection()
+        try:
+            yield conn
+        finally:
+            conn.close()
 
     @contextmanager
     def transaction(self):
@@ -74,7 +84,106 @@ class DatabaseManager:
             conn.executescript(ddl_script)
             # Reativa foreign_keys após executescript
             conn.execute("PRAGMA foreign_keys = ON;")
+            self._migrar_schema(conn)
+            self._migrar_tipos_movimentacao(conn)
+            conn.execute("""CREATE TABLE IF NOT EXISTS estornos_resgate (
+                movimentacao_id VARCHAR(36) PRIMARY KEY,
+                resgate_id VARCHAR(36) NOT NULL UNIQUE,
+                conta_destino_id VARCHAR(36) NOT NULL,
+                FOREIGN KEY (movimentacao_id) REFERENCES movimentacoes (id) ON DELETE RESTRICT,
+                FOREIGN KEY (resgate_id) REFERENCES resgates (id) ON DELETE RESTRICT,
+                FOREIGN KEY (conta_destino_id) REFERENCES contas_moedas (id) ON DELETE RESTRICT
+            )""")
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS configuracoes_sistema (
+                    chave VARCHAR(80) PRIMARY KEY,
+                    valor VARCHAR(255) NOT NULL,
+                    atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+            """)
+            coupon_columns = {row["name"] for row in conn.execute("PRAGMA table_info(cupons)").fetchall()}
+            if "instante_validade" not in coupon_columns:
+                conn.execute("ALTER TABLE cupons ADD COLUMN instante_validade TIMESTAMP")
+                conn.execute("UPDATE cupons SET instante_validade = datetime(instante_geracao, '+30 days')")
+            credit_columns = {row["name"] for row in conn.execute("PRAGMA table_info(creditos_semestrais)").fetchall()}
+            if credit_columns and "quantidade_creditada INTEGER NOT NULL DEFAULT 1000 CHECK (quantidade_creditada > 0)" not in (conn.execute("SELECT sql FROM sqlite_master WHERE name='creditos_semestrais'").fetchone()["sql"] or ""):
+                conn.executescript("""
+                    PRAGMA foreign_keys = OFF;
+                    BEGIN;
+                    CREATE TABLE creditos_semestrais_novo (
+                        movimentacao_id VARCHAR(36) PRIMARY KEY,
+                        conta_destino_id VARCHAR(36) NOT NULL,
+                        professor_id VARCHAR(36) NOT NULL,
+                        periodo VARCHAR(10) NOT NULL,
+                        quantidade_creditada INTEGER NOT NULL DEFAULT 1000 CHECK (quantidade_creditada > 0),
+                        FOREIGN KEY (movimentacao_id) REFERENCES movimentacoes (id) ON DELETE CASCADE,
+                        FOREIGN KEY (conta_destino_id) REFERENCES contas_moedas (id) ON DELETE RESTRICT,
+                        FOREIGN KEY (professor_id) REFERENCES professores (usuario_id) ON DELETE RESTRICT,
+                        UNIQUE (professor_id, periodo)
+                    );
+                    INSERT INTO creditos_semestrais_novo SELECT * FROM creditos_semestrais;
+                    DROP TABLE creditos_semestrais;
+                    ALTER TABLE creditos_semestrais_novo RENAME TO creditos_semestrais;
+                    COMMIT;
+                    PRAGMA foreign_keys = ON;
+                """)
+            for chave, valor in (("moedas_por_semestre", "1000"), ("validade_cupom_dias", "30"), ("percentual_beneficio_maximo", "50"), ("limite_moedas_por_resgate", "10000")):
+                conn.execute("INSERT OR IGNORE INTO configuracoes_sistema (chave, valor) VALUES (?, ?)", (chave, valor))
             self._seed_initial_data(conn)
+
+    def _migrar_schema(self, conn: sqlite3.Connection):
+        """Migra bancos anteriores preservando resgates e referências financeiras."""
+        row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='resgates'").fetchone()
+        schema = row["sql"] if row else ""
+        if "AGUARDANDO_UTILIZACAO" not in schema:
+            conn.execute("PRAGMA foreign_keys = OFF")
+            try:
+                conn.executescript("""
+                    BEGIN;
+                    CREATE TABLE resgates_novo (
+                        id VARCHAR(36) PRIMARY KEY,
+                        aluno_id VARCHAR(36) NOT NULL,
+                        vantagem_id VARCHAR(36) NOT NULL,
+                        debito_movimentacao_id VARCHAR(36) NOT NULL UNIQUE,
+                        instante TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        custo_aplicado INTEGER NOT NULL CHECK (custo_aplicado > 0),
+                        status VARCHAR(30) NOT NULL DEFAULT 'AGUARDANDO_UTILIZACAO'
+                            CHECK (status IN ('SOLICITADO', 'AGUARDANDO_UTILIZACAO', 'CONFIRMADO', 'CANCELADO', 'EXPIRADO')),
+                        FOREIGN KEY (aluno_id) REFERENCES alunos (usuario_id) ON DELETE RESTRICT,
+                        FOREIGN KEY (vantagem_id) REFERENCES vantagens (id) ON DELETE RESTRICT,
+                        FOREIGN KEY (debito_movimentacao_id) REFERENCES debitos_resgate (movimentacao_id) ON DELETE RESTRICT
+                    );
+                    INSERT INTO resgates_novo SELECT id, aluno_id, vantagem_id, debito_movimentacao_id, instante, custo_aplicado,
+                        CASE WHEN status = 'CONFIRMADO' THEN 'CONFIRMADO' ELSE 'AGUARDANDO_UTILIZACAO' END FROM resgates;
+                    DROP TABLE resgates;
+                    ALTER TABLE resgates_novo RENAME TO resgates;
+                    COMMIT;
+                """)
+            except Exception:
+                conn.rollback()
+                raise
+            finally:
+                conn.execute("PRAGMA foreign_keys = ON")
+
+    def _migrar_tipos_movimentacao(self, conn: sqlite3.Connection):
+        row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='movimentacoes'").fetchone()
+        if not row or "ESTORNO_RESGATE" in (row["sql"] or ""):
+            return
+        conn.executescript("""
+            PRAGMA foreign_keys = OFF;
+            BEGIN;
+            CREATE TABLE movimentacoes_novo (
+                id VARCHAR(36) PRIMARY KEY,
+                tipo VARCHAR(30) NOT NULL CHECK (tipo IN ('CREDITO_SEMESTRAL', 'TRANSFERENCIA', 'DEBITO_RESGATE', 'ESTORNO_RESGATE')),
+                quantidade INTEGER NOT NULL CHECK (quantidade > 0),
+                instante TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            INSERT INTO movimentacoes_novo SELECT * FROM movimentacoes;
+            DROP TABLE movimentacoes;
+            ALTER TABLE movimentacoes_novo RENAME TO movimentacoes;
+            COMMIT;
+            PRAGMA foreign_keys = ON;
+        """)
 
     def _seed_initial_data(self, conn: sqlite3.Connection):
         """
